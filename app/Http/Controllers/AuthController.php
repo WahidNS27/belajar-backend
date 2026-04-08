@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Http\Controllers;
+use App\Helpers\ResponseHelper;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -29,7 +30,8 @@ class AuthController extends Controller
             $user = User::create([
                 'name' => $request->name,
                 'email' => $request->email,
-                'password' => $request->password,
+                'password' => Hash::make($request->password),
+                'role_id' => $request->role_id
             ]);
 
             return response()->json([
@@ -64,10 +66,11 @@ class AuthController extends Controller
 
             $user = User::where('email', $request->email)->first();
             if (!$user || !Hash::check($request->password, $user->password)) {
-                return response()->json([
-                    'status' => false,
-                    'message' => "email or password fail!!",
-                ], 401); //anauthtentication
+                // return response()->json([
+                //     'status' => false,
+                //     'message' => "email or password fail!!",
+                // ], 401); //anauthtentication
+                return ResponseHelper::error('email or password fail!!', '', 401);
             }
 
             $token = $user->createToken('auth_token')->plainTextToken;
@@ -79,11 +82,12 @@ class AuthController extends Controller
                 'token' => $token,
             ]);
         } catch (\Throwable $th) {
-            return response()->json([
-                'status' => false,
-                'message' => 'internal server error',
-                'error' => $th->getMessage()
-            ], 500);
+            // return response()->json([
+            //     'status' => false,
+            //     'message' => 'internal server error',
+            //     'error' => $th->getMessage()
+            // ], 500);
+            return ResponseHelper::error('Internal server', $th->getMessage(), 500);
         }
     }
 }

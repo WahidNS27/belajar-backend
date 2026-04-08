@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use App\Helpers\ResponseHelper;
 
 class UserController extends Controller
 {
@@ -13,12 +14,10 @@ class UserController extends Controller
      */
     public function index()
     {
-        $users = User::all();
-        return response()->json([
-            'status' => true,
-            'message' => 'Get user success',
-            'data' => $users,
-        ]);
+        // LOAD RELATION ROLE
+        $users = User::with('role')->get();
+
+        return ResponseHelper::success('Get user success', $users);
     }
 
     /**
@@ -38,22 +37,26 @@ class UserController extends Controller
             $validator = Validator::make($request->all(), [
                 'name' => 'required|string',
                 'email' => 'required|email|unique:users,email',
-                'password' => 'required|min:8|confirmed'
+                'password' => 'required|min:8',
+                'role_id' => 'required|exists:roles,id'
             ]);
 
             if ($validator->fails()) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'validation error',
-                    'error' => $validator->errors()
-                ], 422);
+                // return response()->json([
+                //     'status' => false,
+                //     'message' => 'validation error',
+                //     'error' => $validator->errors()
+                // ], 422);
+
+                return ResponseHelper::error('Validation error', $validator->errors(), 422);
             }
 
             //query insert
             $user = User::create([
                 'name' => $request->name,
                 'email' => $request->email,
-                'password' => $request->password,
+                'password' => bcrypt($request->password),
+                'role_id' => $request->role_id
             ]);
 
             return response()->json([
@@ -68,6 +71,9 @@ class UserController extends Controller
                 'error' => $th->getMessage() //tdk boleh dimunculkan di prod
             ], 500);
         }
+        $user->load('role');
+
+        return ResponseHelper::success('Registration success', $user, 201);
     }
 
     /**
@@ -75,19 +81,13 @@ class UserController extends Controller
      */
     public function show(string $id)
     {
-        $user = User::find($id);
+        $user = User::with('role')->find($id);
 
         if (!$user) {
-            return response()->json([
-                'status' => false,
-                'message' => 'user not found'
-            ], 400);
+            return ResponseHelper::error('User not found', null, 404);
         }
-        return response()->json([
-            'status' => true,
-            'message' => 'Get user by id success',
-            'data' => $user,
-        ], 200);
+
+        return ResponseHelper::success('Get user by id success', $user);
     }
 
     /**
@@ -104,24 +104,30 @@ class UserController extends Controller
     public function update(Request $request, string $id)
     {
         try {
+            $user = User::find($id);
+
+            if (!$user) {
+                return ResponseHelper::error('User not found', null, 404);
+            }
+
             $validator = Validator::make($request->all(), [
                 'name' => 'required|string',
                 'email' => 'required|email|unique:users,email,' . $id,
+                'role_id' => 'required|exists:roles,id'
             ]);
 
             if ($validator->fails()) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Validation error'
-                ], 422);
+                return ResponseHelper::error('Validation error', $validator->errors(), 422);
             }
             $data = [
                 'name' => $request->name,
                 'email' => $request->email,
+                'role_id' => $request->role_id
             ];
+
             //jika user mengisi password
             if ($request->filled('password')) {
-                $data['password'] = $request->password;
+                $data['password'] = bcrypt($request->password);
             }
 
             $user = User::find($id);
@@ -168,4 +174,5 @@ class UserController extends Controller
             ], 500);
         }
     }
+
 }
